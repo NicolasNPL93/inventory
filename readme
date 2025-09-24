@@ -1,0 +1,96 @@
+1) Périmètre à confier à Codex
+
+Android (Kotlin) : app « Inventaire EBP », scan (DataWedge/ZXing), cache SQLite, export CSV, client SFTP/HTTPS, écrans liste/formulaire.
+
+Windows (.NET 8) : service Worker « Export catalogue EBP » + « Watcher Import Inventaire », parse CSV, mapping EBP, logs.
+
+Scripts d’intégration CI : Gradle (Android), dotnet (Windows), packaging, signatures debug/release.
+
+2) Démarrage express avec Codex
+
+Installer/ouvrir Codex (CLI ou extension IDE) et sélectionner le modèle GPT-5-Codex. 
+OpenAI
++1
+
+Créer 2 repos (ou mono-repo à 2 dossiers) :
+
+android-inventaire-ebp/
+
+win-ebp-sync/
+
+Brief initial à coller dans Codex (vous pouvez le réutiliser tel quel) :
+
+Android
+« Crée un projet Android Kotlin (minSdk 26, targetSdk 34) avec modules: app (UI Jetpack Compose), data (Room/SQLite), sync (SFTP via SSHJ + HTTPS fallback), scanner (DataWedge + ZXing). Implémente:
+
+Import d’un catalogue.jsonl.zip → Room
+
+Session d’inventaire (par dépôt) avec scan continu, conversion quantités via table multi-codes-barres
+
+Export inventaire_*.csv et envoi SFTP/HTTPS
+
+Écrans: Accueil, Télécharger catalogue, Nouvelle session, Scan, Validation/Envoi
+
+Tests unitaires + instrumentés, CI Gradle. »
+
+Windows
+« Crée un Worker Service .NET 8 EbpSyncService avec 2 jobs :
+
+CatalogueExportJob (lecture SQL EBP en lecture seule, vues paramétrables, sortie catalogue.jsonl.zip)
+
+InventoryImportJob (watcher répertoire/SFTP, parse CSV inventaire, agrégation, génération import_EBP_INV.csv, log erreurs)
+
+Config par appsettings.json + variables d’env, logging Serilog, SFTP via SSH.NET, HTTPS client via HttpClient. »
+
+3) Arborescences & dépendances (à faire générer par Codex)
+
+Android (Gradle Kotlin DSL)
+
+Libs clés : Room, ZXing (ou ML Kit), WorkManager, OkHttp, Kotlinx Serialization, SSHJ (SFTP), Jetpack Compose, Accompanist, AndroidX Security (EncryptedFile).
+Windows (.NET)
+
+Libs clés : SSH.NET (SFTP), CsvHelper, Dapper (ou EF Core en read-only), Serilog, Polly (retries).
+
+4) Prompts Codex « pas-à-pas » (copier/coller)
+
+« Génère l’Entity Room Article, Barcode, Depot, InventoryLine + DAOs + schéma de migration v1→v2. »
+
+« Implémente un DataWedgeReceiver + écran Scan Compose en mode mains-libres (beep/haptique, anti-doublon, addition quantités). »
+
+« Écris le parser CatalogueImporter qui lit catalogue.jsonl.zip, détecte types de lignes (article/barcode/depot) et peuple Room. »
+
+« Code le CsvExporter pour inventaire_*.csv au format: session_id;ligne_id;datetime;ref_interne;barcode;qty_base;depot_code;emplacement_code;lot;dlc. »
+
+« Implémente SftpUploader (SSHJ) avec reprise sur échec, et fallback HttpUploader (Basic/JWT). »
+
+« Côté .NET: écris CatalogueExportJob avec requêtes paramétrées (vues SQL), sortie JSONL compressée; puis InventoryImportJob (watcher, parse, agrégation, mapping EBP). »
+
+« Ajoute tests unitaires (Kotlin/JUnit + .NET/xUnit) sur conversion qty_par_cond, parsing JSONL, agrégation inventaire. »
+
+5) Secrets, build & déploiement
+
+Secrets : stocker clés SFTP/HTTPS dans Keystore Android (relâche) et AndroidX Security; côté Windows, Windows Credential Manager ou variables d’env chiffrées.
+
+CI rapide : GitHub Actions (workflows android-ci.yml, dotnet-ci.yml).
+
+Signatures : générer keystore release Android + signtool pour MSI service Windows.
+
+6) Points d’attention à dicter à Codex (qualité)
+
+Offline-first strict (aucune dépendance réseau pendant le comptage).
+
+Index Room sur barcode & ref_interne.
+
+Journal d’audit (horodatage, deviceId, user).
+
+Tests UI (Compose) sur scan simulé.
+
+Tolérances d’écart inventaire paramétrables.
+
+7) Limites & bonnes pratiques avec Codex
+
+Codex génère et ré-écrit vite : verrouillez les fichiers sensibles (ex: scripts SQL) et demandez toujours tests + doc.
+
+Pour les portions EBP spécifiques (noms/tables exacts), fournissez à Codex votre schéma réel ou des vues SQL d’unification.
+
+Conservez le même prompt de style au fil des itérations pour la cohérence (architecture, noms de packages).
